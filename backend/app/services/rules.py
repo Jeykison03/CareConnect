@@ -114,7 +114,7 @@ def show(value: float) -> str:
 def check_threshold(rule: Rule, value: float) -> Finding | None:
     label, unit = LABELS[rule.metric]
     reading = f"{label} {show(value)}{'' if unit in ('/10', '%') else ' '}{unit}"
-    if rule.critical_high is not None and value > rule.critical_high:
+    if rule.critical_high is not None and value >= rule.critical_high:
         return Finding(
             f"{rule.metric}_critical_high",
             Severity.URGENT,
