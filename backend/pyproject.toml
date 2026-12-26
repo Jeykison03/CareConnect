@@ -1,0 +1,18 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["B008", "S101", "S311"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"tests/conftest.py" = ["S", "E402", "I001"]
+"scripts/seed.py" = ["S", "E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["unit: pure logic, no database", "integration: uses the API and PostgreSQL"]
+addopts = "-q --strict-markers"

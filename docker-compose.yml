@@ -1,0 +1,75 @@
+name: careconnect
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: careconnect
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run python backend/scripts/make_env.py first}
+      POSTGRES_DB: careconnect
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U careconnect"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025"]
+
+  backend:
+    build: { context: ./backend, target: prod }
+    image: careconnect-backend
+    init: true  # cleans up finished helper processes
+    environment: &backend-env
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:?run python backend/scripts/make_env.py first}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://careconnect:${POSTGRES_PASSWORD}@db:5432/careconnect}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Dublin}
+      EMERGENCY_NUMBER: ${EMERGENCY_NUMBER:-112}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-CareConnect AI <no-reply@careconnect.test>}
+      AI_PROVIDER: ${AI_PROVIDER:-demo}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_SEND_FREE_TEXT: ${AI_SEND_FREE_TEXT:-false}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["127.0.0.1:8000:8000"]
+
+  frontend:
+    build: { context: ./frontend }
+    image: careconnect-frontend
+    depends_on:
+      backend: { condition: service_healthy }
+    ports: ["127.0.0.1:8080:8080"]
+
+  # Runs linting and the full test suite against a throwaway database:
+  #   docker compose run --rm test
+  test:
+    profiles: ["test"]
+    build: { context: ./backend, target: dev }
+    image: careconnect-backend-dev
+    environment:
+      APP_ENV: test
+      SECRET_KEY: test-only-secret-key-that-is-long-enough-000
+      DATABASE_URL: postgresql://careconnect:${POSTGRES_PASSWORD}@db:5432/careconnect_test
+      SMTP_HOST: ""
+      AI_PROVIDER: demo
+    volumes: ["./backend:/srv"]
+    depends_on:
+      db: { condition: service_healthy }
+    command: sh -c "ruff check . && ruff format --check . && pytest -n 4"
+
+volumes:
+  pgdata:
