@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Figtree Variable', ui-sans-serif, sans-serif;
+  --color-petrol: #0e3b43;
+  --color-petrol-deep: #0a2c33;
+  --color-petrol-soft: #1c525b;
+  --color-ink: #12343b;
+  --color-muted: #4c666d;
+  --color-mist: #eef3f2;
+  --color-line: #d5e0de;
+  --color-teal: #0f7c7a;
+  --color-teal-dark: #0b6563;
+  --color-teal-soft: #d9edeb;
+  --color-dawn: #ffb98f;
+  --color-dawn-soft: #ffefe4;
+  --color-urgent: #b3232d;
+  --color-urgent-soft: #fdeaea;
+  --color-warn: #875000;
+  --color-warn-soft: #fff1d6;
+  --color-good: #1b6a45;
+  --color-good-soft: #e0f3e8;
+  --color-chart-1: #009488;
+  --color-chart-2: #dd5f2a;
+  --shadow-card: 0 1px 2px rgb(14 59 67 / 0.05), 0 6px 20px -12px rgb(14 59 67 / 0.18);
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { @apply bg-mist font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-display text-balance; }
+  button:not(:disabled), [role='button'], summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #0f7c7a; outline-offset: 2px; border-radius: 6px; }
+  dialog::backdrop { background: rgb(10 44 51 / 0.45); backdrop-filter: blur(2px); }
+}
+
+@layer components {
+  .control {
+    @apply min-h-11 w-full rounded-xl border border-[#9fb4b3] bg-white px-3.5 py-2.5 text-[15px] text-ink transition
+      placeholder:text-[#6d858b] focus:border-teal focus:outline-none focus:ring-3 focus:ring-teal/20
+      aria-invalid:border-urgent disabled:bg-mist disabled:text-muted;
+  }
+  .card { @apply rounded-2xl border border-line/70 bg-white shadow-card; }
+}
+
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes ping-soft { 0% { transform: scale(1); opacity: .55; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(40px); } }
+.skeleton { background: linear-gradient(90deg, #e3ebea 25%, #f1f6f5 50%, #e3ebea 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+.ping-soft { transform-box: fill-box; transform-origin: center; animation: ping-soft 2.2s ease-out infinite; }
+.drift { animation: drift 26s ease-in-out infinite alternate; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .ping-soft { display: none; }
+}
