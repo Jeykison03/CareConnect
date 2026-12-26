@@ -1,0 +1,74 @@
+name: Deploy to test environment
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-test
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    uses: ./.github/workflows/backend-ci.yml
+  frontend:
+    uses: ./.github/workflows/frontend-ci.yml
+
+  # Starts the complete system from fresh images on the build machine and uses it like a person would.
+  test-environment:
+    name: Full system in a temporary test environment
+    needs: [backend, frontend] # one failed check above stops everything below
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create temporary secrets
+        run: |
+          python3 backend/scripts/make_env.py
+          echo "::add-mask::$(grep ^DEMO_PASSWORD= .env | cut -d= -f2-)"
+      - name: Validate configuration
+        run: |
+          docker compose config --quiet
+          DOMAIN=test.example.org docker compose -f docker-compose.yml -f docker-compose.deploy.yml config --quiet
+      - run: docker compose build
+      - run: docker compose up -d --wait --wait-timeout 180
+      - run: docker compose exec -T backend python -m scripts.seed --patients 30
+      - name: Smoke test
+        run: DEMO_PASSWORD="$(grep ^DEMO_PASSWORD= .env | cut -d= -f2-)" python3 backend/scripts/smoke_test.py http://localhost:8080 | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash # turns on pipefail, so a failed check fails the job
+      - if: failure()
+        run: docker compose logs --tail 100
+
+  # Optional: runs only when you have set the DEPLOY_HOST variable. See docs/CI_CD.md.
+  server:
+    name: Deploy to the test server
+    needs: test-environment
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: test
+      url: https://${{ vars.DEPLOY_DOMAIN }}
+    env:
+      TARGET: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/id_ed25519
+          echo "$KEY" > ~/.ssh/id_ed25519
+          echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Copy the tested commit and restart
+        run: |
+          git archive HEAD | ssh "$TARGET" 'mkdir -p careconnect && tar -x -C careconnect'
+          ssh "$TARGET" 'cd careconnect && docker compose -f docker-compose.yml -f docker-compose.deploy.yml up -d --build --wait --wait-timeout 300'
+      - name: The site answers over HTTPS
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors "https://${{ vars.DEPLOY_DOMAIN }}/api/health"

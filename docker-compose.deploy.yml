@@ -1,0 +1,28 @@
+# Extra settings for a server. HTTPS certificates are handled by Caddy.
+#   docker compose -f docker-compose.yml -f docker-compose.deploy.yml up -d --build --wait
+services:
+  proxy:
+    image: caddy:2-alpine
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to frontend:8080
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy:/data"]
+    depends_on: [frontend]
+    restart: unless-stopped
+  frontend:
+    ports: !reset []
+    restart: unless-stopped
+  backend:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      APP_ENV: staging
+      PUBLIC_URL: https://${DOMAIN}
+  db:
+    ports: !reset []
+    restart: unless-stopped
+  # The test inbox stays reachable only from the server itself (use an SSH tunnel).
+  mailpit:
+    restart: unless-stopped
+
+volumes:
+  caddy:
